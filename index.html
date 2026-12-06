@@ -51,7 +51,11 @@ async function loadCards(code){let c=await get('cards:'+code);if(c)return c;
  if(o.length)await put('cards:'+code,o);return o}
 async function loadSet(){S.cards=[];render();if(!S.set)return;
  try{S.cards=await loadCards(S.set)}catch(e){S.msg='Could not load cards for '+S.set.toUpperCase()+'. Check your connection.'}render()}
-function setR(k,v){const K=key(S.cards[S.cur]),r=S.R[K]=S.R[K]||{};if(v===''||v==null)delete r[k];else r[k]=v;put('rat',S.R)}
+const today=()=>new Date().toLocaleDateString('sv'),touch=r=>{r.d0=r.d0||today();r.d1=today()};
+const N={g:'Rating',a:'Ahead',b:'Behind'},hist=r=>(r.h||[]).map(([f,v,a,b])=>`${N[f]} ${v} (${a} → ${b})`);
+function setR(k,v){const K=key(S.cards[S.cur]),r=S.R[K]=S.R[K]||{};
+ if(k.length==1&&'abg'.includes(k)){const o=r[k];if(o!=null&&o!==v)(r.h=r.h||[]).push([k,o,r['d_'+k]||r.d0||today(),today()]);r['d_'+k]=today()}
+ if(v===''||v==null)delete r[k];else r[k]=v;if(!/^d\d$/.test(k))touch(r);put('rat',S.R)}
 /* csv + 17lands */
 function csv(t){const R=[];let r=[],f='',q=0;for(let i=0;i<t.length;i++){const c=t[i];
  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=0}else f+=c}else if(c=='"')q=1;else if(c==',')r.push(f),f='';else if(c=='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!='\r')f+=c}
@@ -97,12 +101,12 @@ function grid(){const q=S.fq.toLowerCase();
  return S.cards.map((c,i)=>[c,i]).filter(([c])=>(!S.fc||(S.fc=='M'?c.col.length>1:S.fc=='C'?!c.col:c.col==S.fc))&&(!S.fr||c.r==S.fr)&&(!q||c.n.toLowerCase().includes(q))&&(!S.fu||!(S.R[key(c)]||{}).g))
  .map(([c,i])=>{const r=S.R[key(c)]||{},b=[r.g,r.a&&'↑'+r.a,r.b&&'↓'+r.b].filter(Boolean).join(' ');
   return`<div class="t" data-o="${i}"><img loading="lazy" src="${esc(c.img)}" alt="${esc(c.n)}">${b?`<span class="bd">${b}</span>`:''}</div>`}).join('')||'<p class="mu">No cards to show. Check your connection, pick another set, or clear the filters.</p>'}
-const vCards=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search cards">${sel('fc',[['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['M','Multicolor'],['C','Colorless']])}${sel('fr',[['','All rarities'],['c','Common'],['u','Uncommon'],['r','Rare'],['m','Mythic']])}<label><input type="checkbox" data-s="fu"${S.fu?' checked':''}> Ungraded only</label><span class="mu">${Object.keys(S.R).filter(k=>k.startsWith(S.set+'|')&&S.R[k].g).length} / ${S.cards.length} graded</span><button data-act="rc">Reload cards</button></div><div class="g" id="grid">${grid()}</div>`;
+const vCards=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search cards">${sel('fc',[['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['M','Multicolor'],['C','Colorless']])}${sel('fr',[['','All rarities'],['c','Common'],['u','Uncommon'],['r','Rare'],['m','Mythic']])}<label><input type="checkbox" data-s="fu"${S.fu?' checked':''}> Ungraded only</label><span class="mu">${Object.keys(S.R).filter(k=>k.startsWith(S.set+'|')&&S.R[k].g).length} / ${S.cards.length} graded</span><button data-act="rc">Reload cards</button><button data-act="fl">Fill 17Lands ratings</button></div><div class="g" id="grid">${grid()}</div>`;
 function orows(){const q=S.fq.toLowerCase(),o=[];
- for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),s=k.slice(0,j),n=k.slice(j+1);if(!Object.keys(r).length||(!S.all&&s!=S.set)||(q&&!n.toLowerCase().includes(q)))continue;o.push({...r,s,n,i:s==S.set?S.cards.findIndex(c=>c.n==n):-1})}
+ for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),s=k.slice(0,j),n=k.slice(j+1);if(!Object.keys(r).filter(k=>/^[abglpt]$/.test(k)).length||(!S.all&&s!=S.set)||(q&&!n.toLowerCase().includes(q)))continue;o.push({...r,s,n,i:s==S.set?S.cards.findIndex(c=>c.n==n):-1})}
  const[f,d]=S.sort,v=x=>f=='g'||f=='l'?(x[f]?G.indexOf(x[f]):99):f=='a'||f=='b'?-(x[f]||0):String(x[f]||'').toLowerCase();
- return o.sort((x,y)=>(v(x)>v(y)?1:v(x)<v(y)?-1:0)*d).map(x=>`<tr${x.i>=0?` data-o="${x.i}" style="cursor:pointer"`:''}><td>${esc(x.n)}</td><td>${x.s.toUpperCase()}</td><td>${x.g||''}</td><td>${x.l||''}</td><td>${x.a||''}</td><td>${x.b||''}</td><td>${x.p||''}</td><td>${esc(x.t)}</td></tr>`).join('')}
-const vOver=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search graded cards"><label><input type="checkbox" data-s="all"${S.all?' checked':''}> All sets</label><span class="mu">Click a header to sort, a row to edit.</span></div><div class="sc"><table><thead><tr>${[['n','Card'],['s','Set'],['g','Rating'],['l','17Lands'],['a','Ahead'],['b','Behind'],['p','Best in']].map(([k,t])=>`<th data-sort="${k}">${t}${S.sort[0]==k?(S.sort[1]>0?' ▲':' ▼'):''}</th>`).join('')}<th>Note</th></tr></thead><tbody id="grid">${orows()}</tbody></table></div>`;
+ return o.sort((x,y)=>(v(x)>v(y)?1:v(x)<v(y)?-1:0)*d).map(x=>`<tr${x.i>=0?` data-o="${x.i}" style="cursor:pointer"`:''}><td>${esc(x.n)}</td><td>${x.s.toUpperCase()}</td><td>${x.g||''}</td><td>${x.l||''}</td><td>${x.a||''}</td><td>${x.b||''}</td><td>${x.p||''}</td><td>${x.d1||''}</td><td>${x.d0||''}</td><td>${esc(x.t)}</td></tr>`).join('')}
+const vOver=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search graded cards"><label><input type="checkbox" data-s="all"${S.all?' checked':''}> All sets</label><span class="mu">Click a header to sort, a row to edit.</span></div><div class="sc"><table><thead><tr>${[['n','Card'],['s','Set'],['g','Rating'],['l','17Lands'],['a','Ahead'],['b','Behind'],['p','Best in'],['d1','Updated'],['d0','First graded']].map(([k,t])=>`<th data-sort="${k}">${t}${S.sort[0]==k?(S.sort[1]>0?' ▲':' ▼'):''}</th>`).join('')}<th>Note</th></tr></thead><tbody id="grid">${orows()}</tbody></table></div>`;
 function vMx(){const T=S.thr,rows=S.cards.map((c,i)=>[c,i,S.R[key(c)]||{}]).filter(x=>x[2].a&&x[2].b),
  box=(t,s,ha,hb)=>{const l=rows.filter(x=>(x[2].a>=T)==ha&&(x[2].b>=T)==hb);
   return`<div class="q"><h4>${t} <span class="mu">(${l.length})</span></h4><div class="mu">${s}</div>${l.map(x=>`<span class="ch" data-o="${x[1]}">${esc(x[0].n)} <small class="mu">${x[2].a}/${x[2].b}${x[2].g?' · '+x[2].g:''}</small></span>`).join('')}</div>`};
@@ -124,11 +128,14 @@ function render(){$('#nav').innerHTML=Object.entries(TABS).map(([k,t])=>`<button
  $('#app').innerHTML=b+(S.set?({cards:vCards,over:vOver,mx:vMx,l:vL,data:vData})[S.tab]():'<p class="mu">No sets loaded yet. Connect to the internet and reload.</p>')}
 function modal(){const c=S.cards[S.cur],r=S.R[key(c)]||{},m=S.L[S.set],s=m&&sug(m,c.n),
  seg=(k,v)=>`<div>${[1,2,3,4,5].map(n=>`<button data-k="${k}" data-v="${n}" class="${v==n?'on':''}">${n}</button>`).join(' ')}</div>`;
- $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in</p><select data-k="p">${opts(CP,r.p)}</select><textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
+ $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in</p><select data-k="p">${opts(CP,r.p)}</select><textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
 const nav=d=>{S.cur=(S.cur+d+S.cards.length)%S.cards.length;modal()};
 const acts={rs:async()=>{await loadSets(1);render()},rc:async()=>{await put('cards:'+S.set,null);await loadSet()},
+ fl:()=>{const m=S.L[S.set];if(!m){S.msg='Load the 17Lands card ratings CSV for this set first (17Lands tab).';return render()}let n=0;
+  S.cards.forEach(c=>{const g=sug(m,c.n);if(!g)return;const r=S.R[key(c)]=S.R[key(c)]||{};if(!r.l){r.l=g[1];touch(r);n++}});
+  put('rat',S.R);S.msg=`Filled ${n} cards from the 17Lands suggestion. Existing 17Lands ratings were kept.`;render()},
  ej:()=>{dl('draft-journal-backup.json',JSON.stringify({R:S.R,L:S.L,GM:S.GM,RN:S.RN}));S.lx=Date.now();put('lx',S.lx);render()},
- ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
+ ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note,first graded,last updated,history',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t,r.d0,r.d1,hist(r).join('; ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
 /* events */
 document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
  if(d.tab){S.tab=d.tab;render()}
@@ -143,7 +150,7 @@ $('#dlg').onclick=e=>e.target==e.currentTarget&&e.currentTarget.close();$('#dlg'
 document.onkeydown=e=>{if($('#dlg').open&&!/TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key=='ArrowRight')nav(1);if(e.key=='ArrowLeft')nav(-1)}};
 document.oninput=e=>{if(e.target.dataset.s=='fq'){S.fq=e.target.value;$('#grid').innerHTML=S.tab=='cards'?grid():orows()}};
 document.onchange=async e=>{const t=e.target,d=t.dataset;
- if(d.k){setR(d.k,t.value);return}
+ if(d.k){setR(d.k,t.value);if(t.tagName=='SELECT')modal();else{const r=S.R[key(S.cards[S.cur])]||{};['d0','d1'].forEach(k=>{const i=$('#dlg [data-k='+k+']');if(i)i.value=r[k]||''})}return}
  if(t.id=='set'){S.set=t.value;put('last',S.set);S.fq='';return loadSet()}
  if(d.file){const f=t.files[0];if(!f)return;try{const tx=await f.text();
   if(d.file=='ij'){const j=JSON.parse(tx);S.R=j.R||{};S.L=j.L||{};S.GM=j.GM||{};S.RN=j.RN||[];await Promise.all([put('rat',S.R),put('l17',S.L),put('games',S.GM),put('runs',S.RN)]);S.msg='Backup restored.'}
