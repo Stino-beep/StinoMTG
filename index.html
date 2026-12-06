@@ -18,6 +18,7 @@ table{border-collapse:collapse;width:100%;background:var(--cd)}th,td{padding:6px
 .sc{max-height:420px;overflow:auto;border:1px solid var(--bd);border-radius:8px}h3{margin:20px 0 8px}
 .mx{display:grid;grid-template-columns:1fr 1fr;gap:10px}.q{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:150px}
 .q h4{margin:0 0 6px}.ch{display:inline-block;margin:2px;padding:2px 8px;border-radius:12px;border:1px solid var(--bd);cursor:pointer;font-size:13px}.ch:hover{border-color:var(--ac)}
+.mn{padding:4px;margin-right:4px;opacity:.4;filter:grayscale(1)}.mn img{width:30px;height:30px;display:block}.mn.sel{opacity:1;filter:none;border:2px solid #2e9e4f;background:#2e9e4f33}
 </style></head><body>
 <header><b>Draft Journal</b><select id="set" aria-label="Set"></select><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
 <script>
@@ -128,7 +129,7 @@ function render(){$('#nav').innerHTML=Object.entries(TABS).map(([k,t])=>`<button
  $('#app').innerHTML=b+(S.set?({cards:vCards,over:vOver,mx:vMx,l:vL,data:vData})[S.tab]():'<p class="mu">No sets loaded yet. Connect to the internet and reload.</p>')}
 function modal(){const c=S.cards[S.cur],r=S.R[key(c)]||{},m=S.L[S.set],s=m&&sug(m,c.n),
  seg=(k,v)=>`<div>${[1,2,3,4,5].map(n=>`<button data-k="${k}" data-v="${n}" class="${v==n?'on':''}">${n}</button>`).join(' ')}</div>`;
- $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in</p><select data-k="p">${opts(CP,r.p)}</select><textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
+ $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in (click one or more)</p><div>${[...'WUBRG'].map(c=>`<button class="mn${(r.p||'').includes(c)?' sel':''}" data-m="${c}" title="${{W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'}[c]}"><img src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${c}"></button>`).join('')}</div><textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
 const nav=d=>{S.cur=(S.cur+d+S.cards.length)%S.cards.length;modal()};
 const acts={rs:async()=>{await loadSets(1);render()},rc:async()=>{await put('cards:'+S.set,null);await loadSet()},
  fl:()=>{const m=S.L[S.set];if(!m){S.msg='Load the 17Lands card ratings CSV for this set first (17Lands tab).';return render()}let n=0;
@@ -137,7 +138,7 @@ const acts={rs:async()=>{await loadSets(1);render()},rc:async()=>{await put('car
  ej:()=>{dl('draft-journal-backup.json',JSON.stringify({R:S.R,L:S.L,GM:S.GM,RN:S.RN}));S.lx=Date.now();put('lx',S.lx);render()},
  ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note,first graded,last updated,history',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t,r.d0,r.d1,hist(r).join('; ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
 /* events */
-document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
+document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-m],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
  if(d.tab){S.tab=d.tab;render()}
  else if(d.o!==undefined){S.cur=+d.o;modal();$('#dlg').showModal()}
  else if(d.v){const c=(S.R[key(S.cards[S.cur])]||{})[d.k];setR(d.k,c==d.v?'':+d.v);modal()}
@@ -145,6 +146,7 @@ document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[dat
  else if(d.close)$('#dlg').close();
  else if(d.use){setR('l',d.use);modal()}
  else if(d.sort){S.sort=[d.sort,S.sort[0]==d.sort?-S.sort[1]:1];render()}
+ else if(d.m){const q=new Set([...((S.R[key(S.cards[S.cur])]||{}).p||'')].filter(x=>'WUBRG'.includes(x)));q.has(d.m)?q.delete(d.m):q.add(d.m);setR('p',[...'WUBRG'].filter(x=>q.has(x)).join(''));modal()}
  else if(d.act)acts[d.act]()};
 $('#dlg').onclick=e=>e.target==e.currentTarget&&e.currentTarget.close();$('#dlg').onclose=render;
 document.onkeydown=e=>{if($('#dlg').open&&!/TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key=='ArrowRight')nav(1);if(e.key=='ArrowLeft')nav(-1)}};
