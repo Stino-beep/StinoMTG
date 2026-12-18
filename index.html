@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft Journal V0.5</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft Journal V0.6</title><style>
 :root{color-scheme:light dark;--bg:#f2f5f5;--fg:#18201f;--cd:#fff;--mu:#62706f;--ac:#1f7a7a;--bd:#d8e0e0}
 @media(prefers-color-scheme:dark){:root{--bg:#121717;--fg:#e4eceb;--cd:#1a2121;--mu:#92a3a2;--ac:#4fb3b0;--bd:#2b3636}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
@@ -19,15 +19,15 @@ table{border-collapse:collapse;width:100%;background:var(--cd)}th,td{padding:6px
 .mx{display:grid;grid-template-columns:1fr 1fr;gap:10px}.q{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:150px}
 .q h4{margin:0 0 6px}.ch{display:inline-block;margin:2px;padding:2px 8px;border-radius:12px;border:1px solid var(--bd);cursor:pointer;font-size:13px}.ch:hover{border-color:var(--ac)}
 .mn{padding:4px;margin-right:4px;opacity:.4;filter:grayscale(1)}.mn img{width:30px;height:30px;display:block}.mn.sel{opacity:1;filter:none;border:2px solid #2e9e4f;background:#2e9e4f33}
-.cb{display:block;width:100%;margin-bottom:4px}
+.cb{display:block;width:100%;margin-bottom:4px}.ch.on{background:var(--ac);border-color:var(--ac);color:#fff}
 </style></head><body>
-<header><b>Draft Journal <small class="mu">V0.5</small></b><select id="set" aria-label="Set"></select><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
+<header><b>Draft Journal <small class="mu">V0.6</small></b><select id="set" aria-label="Set"></select><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
 <script>
 const $=s=>document.querySelector(s),
 G=['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'],
 CP=['WU','UB','BR','RG','GW','WB','UR','BG','RW','GU','Mono','3+ colors'],
 TABS={cards:'Cards',over:'Overview',mx:'Matrix',l:'17Lands',data:'Data'},
-S={tab:'cards',cards:[],R:{},L:{},GM:{},RN:[],acc:'',fs:'',cf:'',sp:false,ch:{},wc:'',wp:'',wk:'',sets:[],fc:'',fr:'',fu:false,fq:'',all:false,thr:4,min:10,sort:['n',1],msg:'',cur:0,lx:0},
+S={tab:'cards',cards:[],R:{},L:{},GM:{},RN:[],acc:'',fs:'',cf:'',sp:false,ch:{},wc:'',wp:'',wk:'',rows:0,ht:[],hm:'all',hall:false,sets:[],fc:'',fr:'',fu:false,fq:'',all:false,thr:4,min:10,sort:['n',1],msg:'',cur:0,lx:0},
 esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
 opts=(a,v)=>'<option value="">–</option>'+a.map(x=>`<option${x==v?' selected':''}>${x}</option>`).join(''),
 sel=(s,l)=>`<select data-s="${s}">${l.map(([v,t])=>`<option value="${v}"${S[s]==v?' selected':''}>${t}</option>`).join('')}</select>`,
@@ -118,17 +118,17 @@ function grid(){const q=S.fq.toLowerCase();
   return`<div class="t" data-o="${i}"><img loading="lazy" src="${esc(c.img)}" alt="${esc(c.n)}">${b?`<span class="bd">${b}</span>`:''}</div>`}).join('')||'<p class="mu">No cards to show. Check your connection, pick another set, or clear the filters.</p>'}
 const vCards=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search cards">${sel('fc',[['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['M','Multicolor'],['C','Colorless']])}${sel('fr',[['','All rarities'],['c','Common'],['u','Uncommon'],['r','Rare'],['m','Mythic']])}<label><input type="checkbox" data-s="fu"${S.fu?' checked':''}> Ungraded only</label><span class="mu">${Object.keys(S.R).filter(k=>k.startsWith(S.set+'|')&&S.R[k].g).length} / ${S.cards.length} graded</span><button data-act="rc">Reload cards</button><button data-act="fl">Fill 17Lands ratings</button></div><div class="g" id="grid">${grid()}</div>`;
 function orows(){const q=S.fq.toLowerCase(),o=[];
- for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),s=k.slice(0,j),n=k.slice(j+1);if(!Object.keys(r).filter(k=>/^([abglpt]|c\d)$/.test(k)).length||(!S.all&&s!=S.set)||(q&&!n.toLowerCase().includes(q)))continue;o.push({...r,s,n,i:s==S.set?S.cards.findIndex(c=>c.n==n):-1})}
+ for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),s=k.slice(0,j),n=k.slice(j+1);if(!Object.keys(r).filter(k=>/^([abglpt]|c\d)$/.test(k)||(k=='cl'&&r.cl.length)).length||(!S.all&&s!=S.set)||(q&&!n.toLowerCase().includes(q)))continue;o.push({...r,s,n,i:s==S.set?S.cards.findIndex(c=>c.n==n):-1})}
  const[f,d]=S.sort,v=x=>f=='g'||f=='l'?(x[f]?G.indexOf(x[f]):99):f=='a'||f=='b'?-(x[f]||0):String(x[f]||'').toLowerCase();
- return o.sort((x,y)=>(v(x)>v(y)?1:v(x)<v(y)?-1:0)*d).map(x=>`<tr${x.i>=0?` data-o="${x.i}" style="cursor:pointer"`:''}><td>${esc(x.n)}</td><td>${x.s.toUpperCase()}</td><td>${x.g||''}</td><td>${x.l||''}</td><td>${x.a||''}</td><td>${x.b||''}</td><td>${x.p||''}</td><td>${x.d1||''}</td><td>${x.d0||''}</td><td>${[x.c1,x.c2,x.c3].filter(Boolean).map(esc).join(', ')}</td><td>${esc(x.t)}</td></tr>`).join('')}
+ return o.sort((x,y)=>(v(x)>v(y)?1:v(x)<v(y)?-1:0)*d).map(x=>`<tr${x.i>=0?` data-o="${x.i}" style="cursor:pointer"`:''}><td>${esc(x.n)}</td><td>${x.s.toUpperCase()}</td><td>${x.g||''}</td><td>${x.l||''}</td><td>${x.a||''}</td><td>${x.b||''}</td><td>${x.p||''}</td><td>${x.d1||''}</td><td>${x.d0||''}</td><td>${combos(x).map(esc).join(', ')}</td><td>${esc(x.t)}</td></tr>`).join('')}
 const vOver=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search graded cards"><label><input type="checkbox" data-s="all"${S.all?' checked':''}> All sets</label><span class="mu">Click a header to sort, a row to edit.</span></div><div class="sc"><table><thead><tr>${[['n','Card'],['s','Set'],['g','Rating'],['l','17Lands'],['a','Ahead'],['b','Behind'],['p','Best in'],['d1','Updated'],['d0','First graded']].map(([k,t])=>`<th data-sort="${k}">${t}${S.sort[0]==k?(S.sort[1]>0?' ▲':' ▼'):''}</th>`).join('')}<th>Combos</th><th>Note</th></tr></thead><tbody id="grid">${orows()}</tbody></table></div>`;
 function vMx(){const T=S.thr,rows=S.cards.map((c,i)=>[c,i,S.R[key(c)]||{}]).filter(x=>x[2].a&&x[2].b),
  box=(t,s,ha,hb)=>{const l=rows.filter(x=>(x[2].a>=T)==ha&&(x[2].b>=T)==hb);
   return`<div class="q"><h4>${t} <span class="mu">(${l.length})</span></h4><div class="mu">${s}</div>${l.map(x=>`<span class="ch" data-o="${x[1]}">${esc(x[0].n)}${x[2].p?' ['+x[2].p+']':''} <small class="mu">${x[2].a}/${x[2].b}${x[2].g?' · '+x[2].g:''}</small></span>`).join('')}</div>`};
- return`<div class="bar"><span>High means a rating of at least</span><select data-s="thr">${[3,4,5].map(n=>`<option${n==T?' selected':''}>${n}</option>`).join('')}</select><span class="mu">${rows.length} of ${S.cards.length} cards have both ratings. Chips show ahead/behind.</span></div><div class="mx">${box('Comeback cards','Low ahead, high behind',0,1)}${box('Always good','High ahead, high behind',1,1)}${box('Filler','Low ahead, low behind',0,0)}${box('Win-more','High ahead, low behind',1,0)}</div><p class="mu">Left to right: ahead rating low to high. Top to bottom: behind rating high to low.</p><h3>Combo web</h3><div class="bar"><span>Card colors</span>${mana(S.wc,'w')}<span>Best played in</span><select data-s="wp"><option value="">All</option>${[...new Set(S.cards.map(c=>(S.R[key(c)]||{}).p).filter(Boolean))].sort().map(v=>`<option${v==S.wp?' selected':''}>${v}</option>`).join('')}</select><span>Card</span><select data-s="wk"><option value="">All cards</option>${S.cards.map(c=>c.n).sort((a,b)=>a.localeCompare(b)).map(n=>`<option value="${esc(n)}"${n==S.wk?' selected':''}>${esc(n)}</option>`).join('')}</select><span class="mu">Pick a card to see only its combos. Click a card in the web to open it.</span></div>${web()}`}
+ return`<div class="bar"><span>High means a rating of at least</span><select data-s="thr">${[3,4,5].map(n=>`<option${n==T?' selected':''}>${n}</option>`).join('')}</select><span class="mu">${rows.length} of ${S.cards.length} cards have both ratings. Chips show ahead/behind.</span></div><div class="mx">${box('Comeback cards','Low ahead, high behind',0,1)}${box('Always good','High ahead, high behind',1,1)}${box('Filler','Low ahead, low behind',0,0)}${box('Win-more','High ahead, low behind',1,0)}</div><p class="mu">Left to right: ahead rating low to high. Top to bottom: behind rating high to low.</p><h3>Combo web</h3><div class="bar"><span>Card colors</span>${mana(S.wc,'w')}<span>Best played in</span><select data-s="wp"><option value="">All</option>${[...new Set(S.cards.map(c=>(S.R[key(c)]||{}).p).filter(Boolean))].sort().map(v=>`<option${v==S.wp?' selected':''}>${v}</option>`).join('')}</select><span>Card</span><select data-s="wk"><option value="">All cards</option>${S.cards.map(c=>c.n).sort((a,b)=>a.localeCompare(b)).map(n=>`<option value="${esc(n)}"${n==S.wk?' selected':''}>${esc(n)}</option>`).join('')}</select><span class="mu">Pick a card to see only its combos. Click a card in the web to open it.</span></div>${web()}${tagSec()}`}
 function web(){const cs=S.cards,nm={};cs.forEach((c,i)=>nm[c.n]=i);
  const okc=i=>!S.wc||[...cs[i].col].some(x=>S.wc.includes(x)),E=new Set();
- cs.forEach((c,i)=>{const r=S.R[key(c)]||{};if(S.wp&&r.p!=S.wp)return;[r.c1,r.c2,r.c3].forEach(n=>{const j=nm[n];if(j!=null&&j!=i&&okc(i)&&okc(j))E.add(i<j?i+'-'+j:j+'-'+i)})});
+ cs.forEach((c,i)=>{const r=S.R[key(c)]||{};if(S.wp&&r.p!=S.wp)return;combos(r).forEach(n=>{const j=nm[n];if(j!=null&&j!=i&&okc(i)&&okc(j))E.add(i<j?i+'-'+j:j+'-'+i)})});
  if(S.wk&&nm[S.wk]!=null){const k=nm[S.wk];[...E].forEach(e=>{const[a,b]=e.split('-').map(Number);if(a!=k&&b!=k)E.delete(e)})}
  const N=[...new Set([...E].flatMap(e=>e.split('-').map(Number)))],ck=c=>c.col.length>1?'M':c.col||'C',OR='WUBRGMC',
  FC={W:'#e9e2b8',U:'#4a90d9',B:'#4a4a4a',R:'#d9534f',G:'#3f9b5b',M:'#d4a82f',C:'#9aa3a3'};
@@ -140,6 +140,30 @@ function web(){const cs=S.cards,nm={};cs.forEach((c,i)=>nm[c.n]=i);
  E.forEach(e=>{const[a,b]=e.split('-');o+=`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="currentColor" opacity=".35"/>`});
  N.forEach(id=>{const[x,y,t]=P[id],c=cs[id],q=Math.cos(t);o+=`<g data-o="${id}" style="cursor:pointer"><title>${esc(c.n)}</title><circle cx="${x}" cy="${y}" r="7" fill="${FC[ck(c)]}" stroke="currentColor"/><text x="${x+Math.cos(t)*14}" y="${y+Math.sin(t)*14+3}" text-anchor="${q>.1?'start':q<-.1?'end':'middle'}">${esc(c.n)}</text></g>`});
  return'<div class="sc" style="max-height:none;padding:8px">'+o+'</svg></div>'}
+const combos=r=>(r.cl||[r.c1,r.c2,r.c3]).filter(Boolean),raw=r=>(r.cl||[r.c1,r.c2,r.c3]).map(x=>x||''),
+rec=(sp,n)=>S.R[sp+'|'+n]=S.R[sp+'|'+n]||{},
+setL=(r,a)=>{while(a.length&&!a[a.length-1])a.pop();r.cl=a;delete r.c1;delete r.c2;delete r.c3},
+link=(sp,x,y)=>{const r=rec(sp,x),a=raw(r);if(!a.includes(y)){const e=a.indexOf('');e<0?a.push(y):a[e]=y;setL(r,a)}},
+unlink=(sp,x,y)=>{const r=S.R[sp+'|'+x];if(r)setL(r,raw(r).filter(v=>v!=y))},
+nrows=r=>{const a=raw(r);let n=a.length;while(n&&!a[n-1])n--;return Math.max(2,n,S.rows)};
+function setCombo(i,v){const c=S.cards[S.cur],sp=S.set,r=rec(sp,c.n),a=raw(r),old=a[i]||'';if(v&&a.some((x,j)=>j!=i&&x==v))return;
+ while(a.length<=i)a.push('');a[i]=v;setL(r,a);touch(r);if(old&&old!=v)unlink(sp,old,c.n);if(v)link(sp,v,c.n);put('rat',S.R)}
+function sync(){let ch=0;for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),sp=k.slice(0,j),n=k.slice(j+1);combos(r).forEach(t=>{const o=S.R[sp+'|'+t];if(!o||!combos(o).includes(n)){link(sp,t,n);ch=1}})}if(ch)put('rat',S.R)}
+const tagsOf=r=>new Set(((r.t||'').toLowerCase().match(/#[\p{L}\p{N}_-]+/gu))||[]),
+tagMap=all=>{const m=new Map;for(const[k,r]of Object.entries(S.R)){if(!all&&!k.startsWith(S.set+'|'))continue;tagsOf(r).forEach(t=>m.set(t,(m.get(t)||0)+1))}return m};
+function sugg(ta){const box=$('#tgs'),m=ta.value.slice(0,ta.selectionStart).match(/#([\p{L}\p{N}_-]*)$/u);if(!box)return;if(!m){box.innerHTML='';return}
+ const q=m[1].toLowerCase(),l=[...tagMap(true)].filter(([t])=>t.slice(1).startsWith(q)&&t.slice(1)!=q).sort((a,b)=>b[1]-a[1]).slice(0,12);
+ box.innerHTML=l.length?'Used before: '+l.map(([t,n])=>`<button class="ch" data-tag="${esc(t)}">${esc(t)} <small>${n}</small></button>`).join(''):'No matching hashtags yet.'}
+function tagSec(){const M=tagMap(S.hall),T=[...M.keys()].sort(),pick=S.ht.filter(t=>M.has(t));
+ let h=`<h3>Hashtags</h3><div class="bar"><label><input type="checkbox" data-s="hall"${S.hall?' checked':''}> All sets</label><select data-s="hm"><option value="all"${S.hm=='all'?' selected':''}>Match all selected</option><option value="any"${S.hm=='any'?' selected':''}>Match any selected</option></select></div>`;
+ if(!T.length)return h+'<p class="mu">No hashtags yet. Type # in a card note to create one.</p>';
+ h+='<div>'+T.map(t=>`<button class="ch${pick.includes(t)?' on':''}" data-ht="${esc(t)}">${esc(t)} <small>${M.get(t)}</small></button>`).join('')+'</div>';
+ if(!pick.length)return h+'<p class="mu">Select one or more hashtags to see the cards that have them.</p>';
+ const hit=r=>{const g=tagsOf(r);return pick[S.hm=='all'?'every':'some'](t=>g.has(t))},
+ cur=S.cards.map((c,i)=>[c,i]).filter(([c])=>hit(S.R[key(c)]||{})),
+ oth=S.hall?Object.entries(S.R).filter(([k,r])=>!k.startsWith(S.set+'|')&&hit(r)):[];
+ return h+`<h3>${cur.length+oth.length} cards</h3>`+(cur.length?`<div class="g">${cur.map(([c,i])=>{const r=S.R[key(c)]||{},b=[r.g,r.a&&'↑'+r.a,r.b&&'↓'+r.b].filter(Boolean).join(' ');return`<div class="t" data-o="${i}"><img loading="lazy" src="${esc(c.img)}" alt="${esc(c.n)}">${b?`<span class="bd">${b}</span>`:''}</div>`}).join('')}</div>`:'')
+ +(oth.length?`<p class="mu">Other sets</p><div>${oth.map(([k])=>`<span class="ch">${esc(k.replace('|',' · '))}</span>`).join('')}</div>`:'')+(cur.length+oth.length?'':'<p class="mu">No cards match.</p>')}
 function vL(){const g=S.GM[S.set],L=S.L[S.set]||{},ks=Object.keys(L),avg=ks.length?ks.reduce((a,k)=>a+(L[k].gih||0),0)/ks.length:0,
  T=(hd,rs)=>`<div class="sc"><table><thead><tr>${hd.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
  by=o=>Object.entries(o).sort((a,b)=>b[1][0]-a[1][0]);
@@ -158,38 +182,43 @@ function render(){$('#nav').innerHTML=Object.entries(TABS).map(([k,t])=>`<button
 function modal(){const c=S.cards[S.cur],r=S.R[key(c)]||{},m=S.L[S.set],s=m&&sug(m,c.n),
  co=v=>'<option value="">–</option>'+S.cards.map(x=>x.n).filter(n=>n!=c.n).sort((a,b)=>a.localeCompare(b)).map(n=>`<option${n==v?' selected':''}>${esc(n)}</option>`).join(''),
  seg=(k,v)=>`<div>${[1,2,3,4,5].map(n=>`<button data-k="${k}" data-v="${n}" class="${v==n?'on':''}">${n}</button>`).join(' ')}</div>`;
- $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in (click one or more)</p><div>${mana(r.p||'','m')}</div><p>Top 3 combos</p>${[1,2,3].map(i=>`<select class="cb" data-k="c${i}">${co(r['c'+i])}</select>`).join('')}<textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
-const nav=d=>{S.cur=(S.cur+d+S.cards.length)%S.cards.length;modal()};
+ $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in (click one or more)</p><div>${mana(r.p||'','m')}</div><p>Top combos <span class="mu">(press + for more rows)</span></p>${Array.from({length:nrows(r)},(_,i)=>`<select class="cb" data-cmb="${i}">${co(raw(r)[i])}</select>`).join('')}<button data-addrow="1">+</button><textarea data-k="t" placeholder="Note (type # for hashtags)">${esc(r.t)}</textarea><div id="tgs" class="mu"></div><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
+const nav=d=>{S.cur=(S.cur+d+S.cards.length)%S.cards.length;S.rows=0;modal()};
 const acts={rs:async()=>{await loadSets(1);render()},rc:async()=>{await put('cards:'+S.set,null);await loadSet()},
  fl:()=>{const m=S.L[S.set];if(!m){S.msg='Load the 17Lands card ratings CSV for this set first (17Lands tab).';return render()}let n=0;
   S.cards.forEach(c=>{const g=sug(m,c.n);if(!g)return;const r=S.R[key(c)]=S.R[key(c)]||{};if(!r.l){r.l=g[1];touch(r);n++}});
   put('rat',S.R);S.msg=`Filled ${n} cards from the 17Lands suggestion. Existing 17Lands ratings were kept.`;render()},
  ej:()=>{dl('draft-journal-backup.json',JSON.stringify({R:S.R,L:S.L,GM:S.GM,RN:S.RN}));S.lx=Date.now();put('lx',S.lx);render()},
- ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note,first graded,last updated,history,combos',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t,r.d0,r.d1,hist(r).join('; '),[r.c1,r.c2,r.c3].filter(Boolean).join(' | ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
+ ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note,first graded,last updated,history,combos',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t,r.d0,r.d1,hist(r).join('; '),combos(r).join(' | ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
 /* events */
-document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-m],[data-cf],[data-w],[data-ch],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
+document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-m],[data-cf],[data-w],[data-ch],[data-ht],[data-tag],[data-addrow],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
  if(d.tab){S.tab=d.tab;render()}
- else if(d.o!==undefined){S.cur=+d.o;modal();$('#dlg').showModal()}
+ else if(d.o!==undefined){S.cur=+d.o;S.rows=0;modal();$('#dlg').showModal()}
  else if(d.v){const c=(S.R[key(S.cards[S.cur])]||{})[d.k];setR(d.k,c==d.v?'':+d.v);modal()}
  else if(d.nav)nav(+d.nav);
  else if(d.close)$('#dlg').close();
  else if(d.use){setR('l',d.use);modal()}
  else if(d.sort){S.sort=[d.sort,S.sort[0]==d.sort?-S.sort[1]:1];render()}
  else if(d.m){const q=new Set([...((S.R[key(S.cards[S.cur])]||{}).p||'')].filter(x=>'WUBRG'.includes(x)));q.has(d.m)?q.delete(d.m):q.add(d.m);setR('p',[...'WUBRG'].filter(x=>q.has(x)).join(''));modal()}
+ else if(d.addrow){S.rows=nrows(S.R[key(S.cards[S.cur])]||{})+1;modal()}
+ else if(d.ht){S.ht=S.ht.includes(d.ht)?S.ht.filter(x=>x!=d.ht):[...S.ht,d.ht];render()}
+ else if(d.tag){const ta=$('#dlg textarea'),i=ta.selectionStart,b=ta.value.slice(0,i).replace(/#[\p{L}\p{N}_-]*$/u,d.tag+' ');ta.value=b+ta.value.slice(i);ta.selectionStart=ta.selectionEnd=b.length;setR('t',ta.value);$('#tgs').innerHTML='';ta.focus()}
  else if(d.cf){S.cf=tg(S.cf,d.cf);render()}
  else if(d.w){S.wc=tg(S.wc,d.w);render()}
  else if(d.ch){S.ch[d.ch]=!S.ch[d.ch];render()}
  else if(d.act)acts[d.act]()};
 $('#dlg').onclick=e=>e.target==e.currentTarget&&e.currentTarget.close();$('#dlg').onclose=render;
-document.onkeydown=e=>{if($('#dlg').open&&!/TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key=='ArrowRight')nav(1);if(e.key=='ArrowLeft')nav(-1)}};
-document.oninput=e=>{if(e.target.dataset.s=='fq'){S.fq=e.target.value;$('#grid').innerHTML=S.tab=='cards'?grid():orows()}};
+document.onkeydown=e=>{if(!$('#dlg').open)return;const g=e.target.tagName;if(!/TEXTAREA|SELECT/.test(g)){if(e.key=='ArrowRight')nav(1);if(e.key=='ArrowLeft')nav(-1)}if(e.key=='+'&&!/TEXTAREA|INPUT/.test(g)){e.preventDefault();S.rows=nrows(S.R[key(S.cards[S.cur])]||{})+1;modal()}};
+document.oninput=e=>{if(e.target.dataset.s=='fq'){S.fq=e.target.value;$('#grid').innerHTML=S.tab=='cards'?grid():orows()}else if(e.target.dataset.k=='t')sugg(e.target)};
+document.onmousedown=e=>{if(e.target.closest('[data-tag]'))e.preventDefault()};
 document.onchange=async e=>{const t=e.target,d=t.dataset;
+ if(d.cmb!==undefined){setCombo(+d.cmb,t.value);modal();return}
  if(d.k){setR(d.k,t.value);if(t.tagName=='SELECT')modal();else{const r=S.R[key(S.cards[S.cur])]||{};['d0','d1'].forEach(k=>{const i=$('#dlg [data-k='+k+']');if(i)i.value=r[k]||''})}return}
  if(t.id=='set'){S.set=t.value;if(S.fs)S.fs=S.set;put('last',S.set);S.fq='';return loadSet()}
  if(d.file){const f=t.files[0];if(!f)return;try{const tx=await f.text();
-  if(d.file=='ij'){const j=JSON.parse(tx);S.R=j.R||{};S.L=j.L||{};S.GM=j.GM||{};S.RN=j.RN||[];await Promise.all([put('rat',S.R),put('l17',S.L),put('games',S.GM),put('runs',S.RN)]);S.msg='Backup restored.'}
+  if(d.file=='ij'){const j=JSON.parse(tx);S.R=j.R||{};S.L=j.L||{};S.GM=j.GM||{};S.RN=j.RN||[];sync();await Promise.all([put('rat',S.R),put('l17',S.L),put('games',S.GM),put('runs',S.RN)]);S.msg='Backup restored.'}
   else if(d.file=='cr')cr(csv(tx));else if(d.file=='rn')rn(csv(tx));else gm(csv(tx))}catch(x){S.msg='Could not read that file.'}return render()}
  if(d.s=='fs'){S.fs=t.value;if(S.fs&&S.fs!=S.set){S.set=S.fs;put('last',S.set);$('#set').value=S.set;return loadSet()}return render()}
  if(d.s&&d.s!='fq'){S[d.s]=t.type=='checkbox'?t.checked:/^\d+$/.test(t.value)?+t.value:t.value;render()}};
-(async()=>{S.R=await get('rat')||{};S.L=await get('l17')||{};S.GM=await get('games')||{};S.RN=await get('runs')||[];S.lx=await get('lx')||0;await loadSets();await loadSet()})();
+(async()=>{S.R=await get('rat')||{};S.L=await get('l17')||{};S.GM=await get('games')||{};S.RN=await get('runs')||[];S.lx=await get('lx')||0;sync();await loadSets();await loadSet()})();
 </script></body></html>
