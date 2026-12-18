@@ -1,0 +1,195 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft Journal V0.5</title><style>
+:root{color-scheme:light dark;--bg:#f2f5f5;--fg:#18201f;--cd:#fff;--mu:#62706f;--ac:#1f7a7a;--bd:#d8e0e0}
+@media(prefers-color-scheme:dark){:root{--bg:#121717;--fg:#e4eceb;--cd:#1a2121;--mu:#92a3a2;--ac:#4fb3b0;--bd:#2b3636}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:var(--cd);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header b{font:600 18px Georgia,serif;margin-right:6px}nav{display:flex;gap:4px;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--cd);border:1px solid var(--bd);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--ac)}button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+main{padding:16px;max-width:1200px;margin:auto}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.mu{color:var(--mu)}.warn{background:#fff3cd;color:#664d03;padding:8px 12px;border-radius:6px;margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.t{position:relative;cursor:pointer}.t img{width:100%;border-radius:8px;display:block;background:var(--bd);aspect-ratio:488/680}
+.bd{position:absolute;left:4px;bottom:4px;background:#000c;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--cd);color:var(--fg);max-width:720px;width:94vw;padding:16px}
+.m{display:flex;gap:16px;flex-wrap:wrap}.m img{width:240px;max-width:100%;border-radius:10px;align-self:flex-start}.m>div{flex:1;min-width:230px}
+.m p{margin:10px 0 3px;color:var(--mu)}.m textarea{width:100%;margin-top:10px;height:60px}
+table{border-collapse:collapse;width:100%;background:var(--cd)}th,td{padding:6px 9px;border-bottom:1px solid var(--bd);text-align:left}th{cursor:pointer;color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--cd)}
+.sc{max-height:420px;overflow:auto;border:1px solid var(--bd);border-radius:8px}h3{margin:20px 0 8px}
+.mx{display:grid;grid-template-columns:1fr 1fr;gap:10px}.q{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:150px}
+.q h4{margin:0 0 6px}.ch{display:inline-block;margin:2px;padding:2px 8px;border-radius:12px;border:1px solid var(--bd);cursor:pointer;font-size:13px}.ch:hover{border-color:var(--ac)}
+.mn{padding:4px;margin-right:4px;opacity:.4;filter:grayscale(1)}.mn img{width:30px;height:30px;display:block}.mn.sel{opacity:1;filter:none;border:2px solid #2e9e4f;background:#2e9e4f33}
+.cb{display:block;width:100%;margin-bottom:4px}
+</style></head><body>
+<header><b>Draft Journal <small class="mu">V0.5</small></b><select id="set" aria-label="Set"></select><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),
+G=['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'],
+CP=['WU','UB','BR','RG','GW','WB','UR','BG','RW','GU','Mono','3+ colors'],
+TABS={cards:'Cards',over:'Overview',mx:'Matrix',l:'17Lands',data:'Data'},
+S={tab:'cards',cards:[],R:{},L:{},GM:{},RN:[],acc:'',fs:'',cf:'',sp:false,ch:{},wc:'',wp:'',wk:'',sets:[],fc:'',fr:'',fu:false,fq:'',all:false,thr:4,min:10,sort:['n',1],msg:'',cur:0,lx:0},
+esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
+opts=(a,v)=>'<option value="">–</option>'+a.map(x=>`<option${x==v?' selected':''}>${x}</option>`).join(''),
+sel=(s,l)=>`<select data-s="${s}">${l.map(([v,t])=>`<option value="${v}"${S[s]==v?' selected':''}>${t}</option>`).join('')}</select>`,
+key=c=>S.set+'|'+c.n,pct=x=>x==null?'–':(x*100).toFixed(1)+'%',wait=ms=>new Promise(r=>setTimeout(r,ms)),
+dl=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()};
+/* storage */
+const db=new Promise(r=>{const q=indexedDB.open('draft-journal',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result)});
+const get=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
+const put=async(k,v)=>{const d=await db;return new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r})};
+/* data */
+async function loadSets(force){let c=await get('sets');
+ if(!c||force||Date.now()-c.t>864e5){try{const j=await(await fetch('https://api.scryfall.com/sets')).json();
+  c={t:Date.now(),l:j.data.filter(s=>['expansion','core','masters','draft_innovation'].includes(s.set_type)).map(s=>({c:s.code,n:s.name,d:s.released_at||''})).sort((a,b)=>b.d.localeCompare(a.d))};await put('sets',c)}
+  catch(e){S.msg='Could not reach Scryfall. Showing saved data only.'}}
+ S.sets=c?c.l:[];$('#set').innerHTML=S.sets.map(s=>`<option value="${s.c}">${esc(s.n)} (${s.c.toUpperCase()})</option>`).join('');
+ if(!S.set)S.set=(await get('last'))||(S.sets[0]||{}).c;$('#set').value=S.set}
+async function loadCards(code){let c=await get('cards:'+code);if(c)return c;
+ const run=async q=>{let u='https://api.scryfall.com/cards/search?unique=cards&order=set&q='+encodeURIComponent(q),o=[];
+  while(u){const j=await(await fetch(u)).json();(j.data||[]).forEach(x=>{const f=x.image_uris?x:(x.card_faces||[])[0]||{};
+   o.push({n:x.name.split(' // ')[0],full:x.name,r:x.rarity[0],col:(x.colors||((x.card_faces||[{}])[0].colors)||[]).join(''),img:(f.image_uris||{}).normal})});
+   u=j.has_more?j.next_page:null;await wait(120)}return o};
+ let o=await run(`e:${code} is:booster -t:basic`);if(!o.length)o=await run(`e:${code} -t:basic`);
+ if(o.length)await put('cards:'+code,o);return o}
+async function loadSet(){S.cards=[];S.wk='';render();if(!S.set)return;
+ try{S.cards=await loadCards(S.set)}catch(e){S.msg='Could not load cards for '+S.set.toUpperCase()+'. Check your connection.'}render()}
+const today=()=>new Date().toLocaleDateString('sv'),touch=r=>{r.d0=r.d0||today();r.d1=today()},
+tg=(s,c)=>[...'WUBRG'].filter(x=>s.includes(x)!=(x==c)).join(''),
+mana=(s,a)=>[...'WUBRG'].map(c=>`<button class="mn${s.includes(c)?' sel':''}" data-${a}="${c}" title="${{W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'}[c]}"><img src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${c}"></button>`).join('');
+const N={g:'Rating',a:'Ahead',b:'Behind'},hist=r=>(r.h||[]).map(([f,v,a,b])=>`${N[f]} ${v} (${a} → ${b})`);
+function setR(k,v){const K=key(S.cards[S.cur]),r=S.R[K]=S.R[K]||{};
+ if(k.length==1&&'abg'.includes(k)){const o=r[k];if(o!=null&&o!==v)(r.h=r.h||[]).push([k,o,r['d_'+k]||r.d0||today(),today()]);r['d_'+k]=today()}
+ if(v===''||v==null)delete r[k];else r[k]=v;if(!/^d\d$/.test(k))touch(r);put('rat',S.R)}
+/* csv + 17lands */
+function csv(t){const R=[];let r=[],f='',q=0;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=0}else f+=c}else if(c=='"')q=1;else if(c==',')r.push(f),f='';else if(c=='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!='\r')f+=c}
+ if(f||r.length){r.push(f);R.push(r)}return R}
+function cr(R){const h=R[0],I=n=>h.indexOf(n),N=I('Name'),P=n=>{const i=I(n);return r=>i<0||!r[i]?null:parseFloat(r[i])/100};
+ if(N<0){S.msg='No "Name" column found. Use the card ratings CSV from 17Lands.';return}
+ const a=P('GIH WR'),b=P('GP WR'),m={};R.slice(1).forEach(r=>{if(r[N])m[r[N].split(' // ')[0].toLowerCase()]={gih:a(r),gp:b(r)}});
+ S.L[S.set]=m;put('l17',S.L);S.msg=`Loaded 17Lands ratings for ${Object.keys(m).length} cards.`}
+function gm(R){const h=R[0],I=n=>h.indexOf(n),W=I('won'),M=I('main_colors'),O=I('opp_colors'),E=I('expansion'),D=[];
+ h.forEach((x,i)=>x.startsWith('deck_')&&D.push([i,x.slice(5)]));
+ if(W<0||M<0){S.msg='Expected columns "won" and "main_colors" were not found.';return}
+ const A={};for(let k=1;k<R.length;k++){const r=R[k];if(r.length<h.length)continue;
+  const s=(E>=0?r[E]:S.set).toLowerCase(),a=A[s]=A[s]||{g:0,w:0,m:{},o:{},c:{},cp:{}},w=/^(true|1)$/i.test(r[W])?1:0,m=r[M]||'?',o=(O>=0&&r[O])||'?';
+  a.g++;a.w+=w;for(const[t,x]of[[a.m,m],[a.o,o]]){const e=t[x]=t[x]||[0,0];e[0]++;e[1]+=w}
+  const cp=a.cp[m]=a.cp[m]||{};for(const[i,n]of D)if(+r[i]>0){const e=a.c[n]=a.c[n]||[0,0];e[0]++;e[1]+=w;cp[n]=(cp[n]||0)+1}}
+ Object.assign(S.GM,A);put('games',S.GM);S.msg='Games loaded for: '+Object.keys(A).map(x=>x.toUpperCase()).join(', ')+'. Pick that set to see it.'}
+function rn(R){const h=R[0].map(x=>x.trim().toLowerCase()),I=n=>h.indexOf(n),X=['date (utc)','account','expansion','event type','colors','wins','losses','trophy','start rank','end rank'].map(I);
+ if(X[4]<0||X[5]<0||X[6]<0){S.msg='Expected draft history columns (Colors, Wins, Losses) were not found.';return}
+ const M={};S.RN.forEach(x=>M[x.d+x.a+x.s]=x);
+ R.slice(1).forEach(r=>{if(r.length<7)return;const c=r[X[4]]||'',tr=(r[X[7]]||'').trim(),
+  x={d:r[X[0]]||'',a:r[X[1]]||'',s:(r[X[2]]||'').toLowerCase(),e:r[X[3]],m:[...'WUBRG'].filter(k=>c.includes(k)).join('')||'?',sp:[...'wubrg'].filter(k=>c.includes(k)).join('').toUpperCase(),w:+r[X[5]]||0,l:+r[X[6]]||0,t:!!tr&&!/^(false|0|no)$/i.test(tr),a0:r[X[8]]||'',a1:r[X[9]]||''};M[x.d+x.a+x.s]=x});
+ S.RN=Object.values(M);put('runs',S.RN);S.msg=`Draft history loaded: ${S.RN.length} runs in total.`}
+function chart(rows){const n=rows.length,W=Math.max(380,n*60+50),H=180,pl=34,bw=(W-pl-10)/n;
+ let o=`<svg width="${W}" height="${H+46}" viewBox="0 0 ${W} ${H+46}" font-size="11" fill="currentColor">`;
+ [0,50,100].forEach(v=>{const y=10+H*(1-v/100);o+=`<line x1="${pl}" x2="${W-4}" y1="${y}" y2="${y}" stroke="currentColor" opacity="${v==50?.5:.15}"${v==50?' stroke-dasharray="4"':''}/><text x="${pl-4}" y="${y+4}" text-anchor="end">${v}%</text>`});
+ rows.forEach((r,i)=>{const x=pl+i*bw+bw*.15,w=bw*.7,q=r.wr==null?0:r.wr,h=H*q,y=10+H-h;
+  o+=`<g><title>${esc(r.k)}: ${r.w}-${r.l} (${pct(r.wr)}), ${r.n} runs</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${q>=.5?'#2e9e4f':'#c0504d'}"/><text x="${x+w/2}" y="${y-3}" text-anchor="middle">${r.wr==null?'':Math.round(q*100)}</text><text x="${x+w/2}" y="${H+26}" text-anchor="middle">${esc(String(r.k).slice(0,9))}</text><text x="${x+w/2}" y="${H+40}" text-anchor="middle" opacity=".6">${r.w}-${r.l}</text></g>`});
+ return o+'</svg>'}
+function vR(T){if(!S.RN.length)return'<p class="mu">Load your draft history CSV to see run stats.</p>';
+ const AS=[...new Set(S.RN.map(x=>x.a))],SS=[...new Set(S.RN.map(x=>x.s))].sort(),cm=x=>x.m+(S.sp?x.sp:''),L=S.L[S.set]||{},
+ A=S.RN.filter(x=>(!S.acc||x.a==S.acc)&&(!S.fs||x.s==S.fs)&&[...S.cf].every(c=>cm(x).includes(c))),sg=S.fs&&S.fs==S.set,
+ bar=`<div class="bar"><span>Account</span><select data-s="acc"><option value="">All accounts</option>${AS.map(a=>`<option value="${esc(a)}"${a==S.acc?' selected':''}>${esc(a)}</option>`).join('')}</select><span>Set</span><select data-s="fs"><option value="">All sets</option>${SS.map(a=>`<option value="${esc(a)}"${a==S.fs?' selected':''}>${esc(a.toUpperCase())}</option>`).join('')}</select><span>Colors played</span>${mana(S.cf,'cf')}<label><input type="checkbox" data-s="sp"${S.sp?' checked':''}> count splash</label></div>`;
+ if(!A.length)return bar+'<p class="mu">No runs match these filters.</p>';
+ const sm=l=>{let w=0,g=0,t=0;l.forEach(x=>{w+=x.w;g+=x.w+x.l;t+=x.t});return{n:l.length,w,l:g-w,m:g,wr:g?w/g:null,t}},
+ grp=f=>{const m={};A.forEach(x=>(m[f(x)]=m[f(x)]||[]).push(x));return Object.entries(m)},
+ byK=(a,b)=>String(a[0]).localeCompare(String(b[0])),byN=(a,b)=>b[1].length-a[1].length,
+ st=p=>{const v=S.cards.filter(c=>[...c.col].every(x=>p.includes(x))).map(c=>(L[c.n.toLowerCase()]||{}).gih).filter(Boolean).sort((a,b)=>b-a).slice(0,15);return v.length?pct(v.reduce((a,b)=>a+b)/v.length):'–'},
+ sec=(id,t,lab,g,ex)=>{const rows=g.map(([k,l])=>({k,...sm(l)}));
+  return`<h3>${t} <button data-ch="${id}">${S.ch[id]?'Hide chart':'Show chart'}</button></h3>`+(S.ch[id]?`<div class="sc" style="max-height:none;padding:8px">${chart(rows)}</div>`:'')
+  +T([lab,'Runs','Matches','Won','Lost','Win %','Trophies',...(ex?[ex[0]]:[])],rows.map(r=>[esc(r.k),r.n,r.m,r.w,r.l,pct(r.wr),r.t,...(ex?[ex[1](r.k)]:[])]))},
+ o=sm(A);
+ return bar+`<h3>${o.n} runs, ${o.m} matches: ${o.w}-${o.l} (${pct(o.wr)}), ${o.t} trophies</h3><p class="mu">Matches are the wins and losses inside your runs. Small samples swing a lot.</p>`
+ +sec('se','Per set and event type','Set · event',grp(x=>x.s.toUpperCase()+' · '+(x.e||'?')).sort(byK))
+ +sec('mo','Per month','Month',grp(x=>x.d.slice(0,7)||'?').sort(byK))
+ +sec('co','By main colors','Colors',grp(x=>x.m).sort(byN),sg&&['17Lands strength*',st])
+ +(sg?'<p class="mu">*Average GIH WR of the 15 best cards castable in those colors, from the card ratings CSV.</p>':'')
+ +sec('sp','Splash or not','Splash',grp(x=>x.sp||'None').sort(byN))
+ +sec('ev','Event type','Event',grp(x=>x.e||'?').sort(byN))
+ +'<h3>Recent runs</h3>'+T(['Date','Colors','Record','Rank'],[...A].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,15).map(x=>[esc(x.d),x.m+(x.sp?' + '+x.sp:''),x.w+'-'+x.l+(x.t?' (trophy)':''),esc(x.a0+' → '+x.a1)]))}
+function sug(m,n){const x=m[n.toLowerCase()];if(!x||!x.gih)return;const v=Object.values(m).map(y=>y.gih).filter(Boolean).sort((a,b)=>a-b),
+ p=v.filter(y=>y<x.gih).length/v.length,i=[.97,.9,.8,.7,.55,.42,.3,.2,.12,.07,.04,.02].findIndex(t=>p>=t);return[x.gih,G[i<0?12:i]]}
+/* views */
+function grid(){const q=S.fq.toLowerCase();
+ return S.cards.map((c,i)=>[c,i]).filter(([c])=>(!S.fc||(S.fc=='M'?c.col.length>1:S.fc=='C'?!c.col:c.col==S.fc))&&(!S.fr||c.r==S.fr)&&(!q||c.n.toLowerCase().includes(q))&&(!S.fu||!(S.R[key(c)]||{}).g))
+ .map(([c,i])=>{const r=S.R[key(c)]||{},b=[r.g,r.a&&'↑'+r.a,r.b&&'↓'+r.b].filter(Boolean).join(' ');
+  return`<div class="t" data-o="${i}"><img loading="lazy" src="${esc(c.img)}" alt="${esc(c.n)}">${b?`<span class="bd">${b}</span>`:''}</div>`}).join('')||'<p class="mu">No cards to show. Check your connection, pick another set, or clear the filters.</p>'}
+const vCards=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search cards">${sel('fc',[['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['M','Multicolor'],['C','Colorless']])}${sel('fr',[['','All rarities'],['c','Common'],['u','Uncommon'],['r','Rare'],['m','Mythic']])}<label><input type="checkbox" data-s="fu"${S.fu?' checked':''}> Ungraded only</label><span class="mu">${Object.keys(S.R).filter(k=>k.startsWith(S.set+'|')&&S.R[k].g).length} / ${S.cards.length} graded</span><button data-act="rc">Reload cards</button><button data-act="fl">Fill 17Lands ratings</button></div><div class="g" id="grid">${grid()}</div>`;
+function orows(){const q=S.fq.toLowerCase(),o=[];
+ for(const[k,r]of Object.entries(S.R)){const j=k.indexOf('|'),s=k.slice(0,j),n=k.slice(j+1);if(!Object.keys(r).filter(k=>/^([abglpt]|c\d)$/.test(k)).length||(!S.all&&s!=S.set)||(q&&!n.toLowerCase().includes(q)))continue;o.push({...r,s,n,i:s==S.set?S.cards.findIndex(c=>c.n==n):-1})}
+ const[f,d]=S.sort,v=x=>f=='g'||f=='l'?(x[f]?G.indexOf(x[f]):99):f=='a'||f=='b'?-(x[f]||0):String(x[f]||'').toLowerCase();
+ return o.sort((x,y)=>(v(x)>v(y)?1:v(x)<v(y)?-1:0)*d).map(x=>`<tr${x.i>=0?` data-o="${x.i}" style="cursor:pointer"`:''}><td>${esc(x.n)}</td><td>${x.s.toUpperCase()}</td><td>${x.g||''}</td><td>${x.l||''}</td><td>${x.a||''}</td><td>${x.b||''}</td><td>${x.p||''}</td><td>${x.d1||''}</td><td>${x.d0||''}</td><td>${[x.c1,x.c2,x.c3].filter(Boolean).map(esc).join(', ')}</td><td>${esc(x.t)}</td></tr>`).join('')}
+const vOver=()=>`<div class="bar"><input data-s="fq" value="${esc(S.fq)}" placeholder="Search graded cards"><label><input type="checkbox" data-s="all"${S.all?' checked':''}> All sets</label><span class="mu">Click a header to sort, a row to edit.</span></div><div class="sc"><table><thead><tr>${[['n','Card'],['s','Set'],['g','Rating'],['l','17Lands'],['a','Ahead'],['b','Behind'],['p','Best in'],['d1','Updated'],['d0','First graded']].map(([k,t])=>`<th data-sort="${k}">${t}${S.sort[0]==k?(S.sort[1]>0?' ▲':' ▼'):''}</th>`).join('')}<th>Combos</th><th>Note</th></tr></thead><tbody id="grid">${orows()}</tbody></table></div>`;
+function vMx(){const T=S.thr,rows=S.cards.map((c,i)=>[c,i,S.R[key(c)]||{}]).filter(x=>x[2].a&&x[2].b),
+ box=(t,s,ha,hb)=>{const l=rows.filter(x=>(x[2].a>=T)==ha&&(x[2].b>=T)==hb);
+  return`<div class="q"><h4>${t} <span class="mu">(${l.length})</span></h4><div class="mu">${s}</div>${l.map(x=>`<span class="ch" data-o="${x[1]}">${esc(x[0].n)}${x[2].p?' ['+x[2].p+']':''} <small class="mu">${x[2].a}/${x[2].b}${x[2].g?' · '+x[2].g:''}</small></span>`).join('')}</div>`};
+ return`<div class="bar"><span>High means a rating of at least</span><select data-s="thr">${[3,4,5].map(n=>`<option${n==T?' selected':''}>${n}</option>`).join('')}</select><span class="mu">${rows.length} of ${S.cards.length} cards have both ratings. Chips show ahead/behind.</span></div><div class="mx">${box('Comeback cards','Low ahead, high behind',0,1)}${box('Always good','High ahead, high behind',1,1)}${box('Filler','Low ahead, low behind',0,0)}${box('Win-more','High ahead, low behind',1,0)}</div><p class="mu">Left to right: ahead rating low to high. Top to bottom: behind rating high to low.</p><h3>Combo web</h3><div class="bar"><span>Card colors</span>${mana(S.wc,'w')}<span>Best played in</span><select data-s="wp"><option value="">All</option>${[...new Set(S.cards.map(c=>(S.R[key(c)]||{}).p).filter(Boolean))].sort().map(v=>`<option${v==S.wp?' selected':''}>${v}</option>`).join('')}</select><span>Card</span><select data-s="wk"><option value="">All cards</option>${S.cards.map(c=>c.n).sort((a,b)=>a.localeCompare(b)).map(n=>`<option value="${esc(n)}"${n==S.wk?' selected':''}>${esc(n)}</option>`).join('')}</select><span class="mu">Pick a card to see only its combos. Click a card in the web to open it.</span></div>${web()}`}
+function web(){const cs=S.cards,nm={};cs.forEach((c,i)=>nm[c.n]=i);
+ const okc=i=>!S.wc||[...cs[i].col].some(x=>S.wc.includes(x)),E=new Set();
+ cs.forEach((c,i)=>{const r=S.R[key(c)]||{};if(S.wp&&r.p!=S.wp)return;[r.c1,r.c2,r.c3].forEach(n=>{const j=nm[n];if(j!=null&&j!=i&&okc(i)&&okc(j))E.add(i<j?i+'-'+j:j+'-'+i)})});
+ if(S.wk&&nm[S.wk]!=null){const k=nm[S.wk];[...E].forEach(e=>{const[a,b]=e.split('-').map(Number);if(a!=k&&b!=k)E.delete(e)})}
+ const N=[...new Set([...E].flatMap(e=>e.split('-').map(Number)))],ck=c=>c.col.length>1?'M':c.col||'C',OR='WUBRGMC',
+ FC={W:'#e9e2b8',U:'#4a90d9',B:'#4a4a4a',R:'#d9534f',G:'#3f9b5b',M:'#d4a82f',C:'#9aa3a3'};
+ if(!N.length)return'<p class="mu">No combos to show. Add combo cards in the card panel, or loosen the filters.</p>';
+ N.sort((a,b)=>OR.indexOf(ck(cs[a]))-OR.indexOf(ck(cs[b]))||cs[a].n.localeCompare(cs[b].n));
+ const ctr=S.wk?nm[S.wk]:null,ring=N.filter(id=>id!==ctr),n=ring.length,P={};ring.forEach((id,k)=>{const t=2*Math.PI*k/n-Math.PI/2;P[id]=[450+300*Math.cos(t),450+300*Math.sin(t),t]});
+ if(ctr!=null&&N.includes(ctr))P[ctr]=[450,450,Math.PI/2];
+ let o=`<svg viewBox="-150 0 1200 900" style="width:100%;max-width:1100px" font-size="${n>40?9:11}" fill="currentColor">`;
+ E.forEach(e=>{const[a,b]=e.split('-');o+=`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="currentColor" opacity=".35"/>`});
+ N.forEach(id=>{const[x,y,t]=P[id],c=cs[id],q=Math.cos(t);o+=`<g data-o="${id}" style="cursor:pointer"><title>${esc(c.n)}</title><circle cx="${x}" cy="${y}" r="7" fill="${FC[ck(c)]}" stroke="currentColor"/><text x="${x+Math.cos(t)*14}" y="${y+Math.sin(t)*14+3}" text-anchor="${q>.1?'start':q<-.1?'end':'middle'}">${esc(c.n)}</text></g>`});
+ return'<div class="sc" style="max-height:none;padding:8px">'+o+'</svg></div>'}
+function vL(){const g=S.GM[S.set],L=S.L[S.set]||{},ks=Object.keys(L),avg=ks.length?ks.reduce((a,k)=>a+(L[k].gih||0),0)/ks.length:0,
+ T=(hd,rs)=>`<div class="sc"><table><thead><tr>${hd.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
+ by=o=>Object.entries(o).sort((a,b)=>b[1][0]-a[1][0]);
+ let h=`<div class="bar"><label>Your draft history CSV (17Lands) <input type="file" accept=".csv" data-file="rn"></label><span class="mu">${S.RN.length} runs saved</span></div><div class="bar"><label>Card ratings CSV from 17Lands for ${S.set.toUpperCase()} <input type="file" accept=".csv" data-file="cr"></label>${ks.length?`<span class="mu">${ks.length} cards loaded</span>`:''}</div>`;
+ h+=vR(T)+`<div class="bar"><label>Optional: game-level CSV with deck lists <input type="file" accept=".csv" data-file="gm"></label></div>`;
+ if(!g)return h+`<p class="mu">Game-level data adds win rates by opponent colors and by card. It is not needed for the run stats above.</p>`;
+ return h+`<h3>${g.g} games, ${pct(g.w/g.g)} win rate</h3><h3>Colors you play</h3>`+T(['Colors','Games','Win rate','Avg 17Lands GIH WR of your cards (vs set avg, pts)'],by(g.m).map(([k,[n,w]])=>{let s=0,t=0;for(const[c,m]of Object.entries(g.cp[k]||{})){const x=L[c.toLowerCase()];if(x&&x.gih){s+=m*x.gih;t+=m}}const q=t?s/t:null;
+  return[k,n,pct(w/n),q==null?'–':pct(q)+(avg?` (${(q-avg>=0?'+':'')+((q-avg)*100).toFixed(1)})`:'')]}))
+ +`<h3>Opponent colors</h3>`+T(['Opponent','Games','Win rate'],by(g.o).map(([k,[n,w]])=>[k,n,pct(w/n)]))
+ +`<h3>Your cards vs 17Lands</h3><div class="bar"><span class="mu">Minimum games in deck</span>${sel('min',[1,5,10,20,30].map(n=>[n,n]))}<span class="mu">Difference = your win rate minus 17Lands GP WR, in points.</span></div>`
+ +T(['Card','Games in deck','Your win rate','17Lands GP WR','Difference'],Object.entries(g.c).filter(([,[n]])=>n>=S.min).map(([c,[n,w]])=>{const x=L[c.toLowerCase()],gp=x&&x.gp,d=gp?(w/n-gp)*100:null;return{c,n,w:w/n,gp,d}}).sort((a,b)=>(b.d??-99)-(a.d??-99)).map(x=>[esc(x.c),x.n,pct(x.w),pct(x.gp),x.d==null?'–':(x.d>=0?'+':'')+x.d.toFixed(1)]))}
+const vData=()=>`<div class="bar"><button data-act="ej">Export backup (JSON)</button><button data-act="ec">Export grades (CSV)</button><label>Restore backup <input type="file" accept=".json" data-file="ij"></label><button data-act="rs">Refresh set list</button></div><p class="mu">Your grades live in this browser (IndexedDB), tied to this web address. Clearing site data erases them, so export a backup now and then and keep it somewhere safe.</p>`;
+function render(){$('#nav').innerHTML=Object.entries(TABS).map(([k,t])=>`<button data-tab="${k}" class="${S.tab==k?'on':''}">${t}</button>`).join('');
+ const b=(S.msg?`<div class="warn">${esc(S.msg)}</div>`:'')+(Object.keys(S.R).length&&Date.now()-S.lx>2592e6?'<div class="warn">Back up your grades: no export in the last 30 days. <button data-act="ej">Export now</button></div>':'');S.msg='';
+ $('#app').innerHTML=b+(S.set?({cards:vCards,over:vOver,mx:vMx,l:vL,data:vData})[S.tab]():'<p class="mu">No sets loaded yet. Connect to the internet and reload.</p>')}
+function modal(){const c=S.cards[S.cur],r=S.R[key(c)]||{},m=S.L[S.set],s=m&&sug(m,c.n),
+ co=v=>'<option value="">–</option>'+S.cards.map(x=>x.n).filter(n=>n!=c.n).sort((a,b)=>a.localeCompare(b)).map(n=>`<option${n==v?' selected':''}>${esc(n)}</option>`).join(''),
+ seg=(k,v)=>`<div>${[1,2,3,4,5].map(n=>`<button data-k="${k}" data-v="${n}" class="${v==n?'on':''}">${n}</button>`).join(' ')}</div>`;
+ $('#dlg').innerHTML=`<div class="m"><img src="${esc(c.img)}" alt=""><div><h3 style="margin:0">${esc(c.full)}</h3><p>Ahead rating (when you're winning)</p>${seg('a',r.a)}<p>Behind rating (when you're losing)</p>${seg('b',r.b)}<p>Rating</p><select data-k="g">${opts(G,r.g)}</select><p>17Lands rating${s?` · GIH WR ${pct(s[0])}, suggests ${s[1]} <button data-use="${s[1]}">Use</button>`:''}</p><select data-k="l">${opts(G,r.l)}</select><p>Best played in (click one or more)</p><div>${mana(r.p||'','m')}</div><p>Top 3 combos</p>${[1,2,3].map(i=>`<select class="cb" data-k="c${i}">${co(r['c'+i])}</select>`).join('')}<textarea data-k="t" placeholder="Note">${esc(r.t)}</textarea><p>First graded <input type="date" data-k="d0" value="${r.d0||''}"> Last changed <input type="date" data-k="d1" value="${r.d1||''}"></p>${hist(r).length?`<p class="mu">Previously: ${hist(r).reverse().map(esc).join(' · ')}</p>`:''}<p><button data-nav="-1">← Previous</button> <button data-nav="1">Next →</button> <button data-close="1">Done</button></p></div></div>`}
+const nav=d=>{S.cur=(S.cur+d+S.cards.length)%S.cards.length;modal()};
+const acts={rs:async()=>{await loadSets(1);render()},rc:async()=>{await put('cards:'+S.set,null);await loadSet()},
+ fl:()=>{const m=S.L[S.set];if(!m){S.msg='Load the 17Lands card ratings CSV for this set first (17Lands tab).';return render()}let n=0;
+  S.cards.forEach(c=>{const g=sug(m,c.n);if(!g)return;const r=S.R[key(c)]=S.R[key(c)]||{};if(!r.l){r.l=g[1];touch(r);n++}});
+  put('rat',S.R);S.msg=`Filled ${n} cards from the 17Lands suggestion. Existing 17Lands ratings were kept.`;render()},
+ ej:()=>{dl('draft-journal-backup.json',JSON.stringify({R:S.R,L:S.L,GM:S.GM,RN:S.RN}));S.lx=Date.now();put('lx',S.lx);render()},
+ ec:()=>dl('grades.csv',['set,card,rating,17lands,ahead,behind,best colors,note,first graded,last updated,history,combos',...Object.entries(S.R).map(([k,r])=>{const j=k.indexOf('|');return[k.slice(0,j),k.slice(j+1),r.g,r.l,r.a,r.b,r.p,r.t,r.d0,r.d1,hist(r).join('; '),[r.c1,r.c2,r.c3].filter(Boolean).join(' | ')].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')})].join('\n'))};
+/* events */
+document.onclick=e=>{const t=e.target.closest('[data-tab],[data-o],[data-v],[data-m],[data-cf],[data-w],[data-ch],[data-nav],[data-close],[data-use],[data-sort],[data-act]');if(!t)return;const d=t.dataset;
+ if(d.tab){S.tab=d.tab;render()}
+ else if(d.o!==undefined){S.cur=+d.o;modal();$('#dlg').showModal()}
+ else if(d.v){const c=(S.R[key(S.cards[S.cur])]||{})[d.k];setR(d.k,c==d.v?'':+d.v);modal()}
+ else if(d.nav)nav(+d.nav);
+ else if(d.close)$('#dlg').close();
+ else if(d.use){setR('l',d.use);modal()}
+ else if(d.sort){S.sort=[d.sort,S.sort[0]==d.sort?-S.sort[1]:1];render()}
+ else if(d.m){const q=new Set([...((S.R[key(S.cards[S.cur])]||{}).p||'')].filter(x=>'WUBRG'.includes(x)));q.has(d.m)?q.delete(d.m):q.add(d.m);setR('p',[...'WUBRG'].filter(x=>q.has(x)).join(''));modal()}
+ else if(d.cf){S.cf=tg(S.cf,d.cf);render()}
+ else if(d.w){S.wc=tg(S.wc,d.w);render()}
+ else if(d.ch){S.ch[d.ch]=!S.ch[d.ch];render()}
+ else if(d.act)acts[d.act]()};
+$('#dlg').onclick=e=>e.target==e.currentTarget&&e.currentTarget.close();$('#dlg').onclose=render;
+document.onkeydown=e=>{if($('#dlg').open&&!/TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key=='ArrowRight')nav(1);if(e.key=='ArrowLeft')nav(-1)}};
+document.oninput=e=>{if(e.target.dataset.s=='fq'){S.fq=e.target.value;$('#grid').innerHTML=S.tab=='cards'?grid():orows()}};
+document.onchange=async e=>{const t=e.target,d=t.dataset;
+ if(d.k){setR(d.k,t.value);if(t.tagName=='SELECT')modal();else{const r=S.R[key(S.cards[S.cur])]||{};['d0','d1'].forEach(k=>{const i=$('#dlg [data-k='+k+']');if(i)i.value=r[k]||''})}return}
+ if(t.id=='set'){S.set=t.value;if(S.fs)S.fs=S.set;put('last',S.set);S.fq='';return loadSet()}
+ if(d.file){const f=t.files[0];if(!f)return;try{const tx=await f.text();
+  if(d.file=='ij'){const j=JSON.parse(tx);S.R=j.R||{};S.L=j.L||{};S.GM=j.GM||{};S.RN=j.RN||[];await Promise.all([put('rat',S.R),put('l17',S.L),put('games',S.GM),put('runs',S.RN)]);S.msg='Backup restored.'}
+  else if(d.file=='cr')cr(csv(tx));else if(d.file=='rn')rn(csv(tx));else gm(csv(tx))}catch(x){S.msg='Could not read that file.'}return render()}
+ if(d.s=='fs'){S.fs=t.value;if(S.fs&&S.fs!=S.set){S.set=S.fs;put('last',S.set);$('#set').value=S.set;return loadSet()}return render()}
+ if(d.s&&d.s!='fq'){S[d.s]=t.type=='checkbox'?t.checked:/^\d+$/.test(t.value)?+t.value:t.value;render()}};
+(async()=>{S.R=await get('rat')||{};S.L=await get('l17')||{};S.GM=await get('games')||{};S.RN=await get('runs')||[];S.lx=await get('lx')||0;await loadSets();await loadSet()})();
+</script></body></html>
